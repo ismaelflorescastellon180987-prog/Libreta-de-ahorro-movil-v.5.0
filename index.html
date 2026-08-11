@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Libreta de Ahorro</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #f4f6f8; color: #333; padding: 15px; padding-bottom: 40px; }
+        .card { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        h1 { font-size: 20px; color: #1f4e78; margin-bottom: 12px; text-align: center; }
+        h2 { font-size: 16px; color: #1f4e78; margin-bottom: 10px; border-bottom: 2px solid #eef2f5; padding-bottom: 5px; }
+        
+        label { font-size: 13px; font-weight: bold; color: #555; display: block; margin-top: 10px; }
+        input, select, button { width: 100%; padding: 12px; margin-top: 5px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+        input:focus, select:focus { border-color: #1f4e78; outline: none; }
+        
+        button { background-color: #1f4e78; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 15px; transition: background 0.2s; }
+        button:active { background-color: #143350; }
+        button.btn-export { background-color: #28a745; margin-top: 10px; }
+        button.btn-reset { background-color: #6c757d; margin-top: 5px; }
+        button.btn-delete { background-color: #d9534f; padding: 6px 10px; font-size: 12px; width: auto; margin-top: 0; }
+        button.btn-edit { background-color: #f0ad4e; color: #fff; padding: 6px 10px; font-size: 12px; width: auto; margin-top: 0; margin-right: 5px; }
+        button.btn-secondary { background-color: #6c757d; margin-top: 5px; }
+        
+        .grid-summary { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+        .box-cat { padding: 10px; border-radius: 8px; background: #f8f9fa; border-left: 4px solid #1f4e78; }
+        .box-cat.servicios { border-left-color: #17a2b8; }
+        .box-cat.ahorro { border-left-color: #28a745; background: #e8f8ec; }
+        .box-cat p { font-size: 13px; margin-top: 2px; }
+        .box-cat .title { font-weight: bold; font-size: 14px; }
+        
+        .banner-ingreso { background: #d4edda; border: 1px solid #c3e6cb; border-radius: 8px; padding: 12px; margin-bottom: 10px; color: #155724; display: flex; justify-content: space-between; align-items: center; }
+        .banner-ingreso .ingreso-title { font-weight: bold; font-size: 14px; }
+        .banner-ingreso .ingreso-sub { font-size: 11px; color: #1e7e34; margin-top: 2px; }
+        .banner-ingreso .ingreso-monto { font-size: 15px; font-weight: bold; color: #28a745; margin-bottom: 5px; text-align: right; }
+
+        .item-gasto { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .item-info { max-width: 55%; }
+        .item-title { font-size: 14px; font-weight: bold; }
+        .item-sub { font-size: 11px; color: #888; margin-top: 2px; }
+        
+        .badge { display: inline-block; padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; color: #fff; margin-top: 3px; }
+        .badge-cat-1 { background-color: #e67e22; }
+        .badge-cat-4 { background-color: #17a2b8; }
+        .badge-cat-2 { background-color: #9b59b6; }
+        .badge-cat-3 { background-color: #28a745; }
+
+        .item-amount { font-weight: bold; font-size: 14px; color: #d9534f; }
+        .actions { display: flex; align-items: center; }
+        
+        .calendario-box { background: #eef2f5; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
+        .calendario-box label { margin-top: 0; }
+    </style>
+</head>
+<body>
+
+    <h1>Libreta de Ahorro Móvil</h1>
+
+    <!-- INGRESO MENSUAL -->
+    <div class="card">
+        <h2 id="title-ingreso">1. Registrar Ingreso / Sueldo</h2>
+        <label for="descripcion-ingreso">Descripción / Concepto:</label>
+        <input type="text" id="descripcion-ingreso" placeholder="Ej: Sueldo de Agosto / Venta extra">
+
+        <label for="ingreso">Monto del Ingreso (Bs):</label>
+        <input type="number" id="ingreso" placeholder="Ej: 3000" step="0.01">
+
+        <button id="btn-guardar-ingreso" onclick="guardarIngreso()">Guardar Ingreso</button>
+        <button id="btn-cancelar-ingreso" class="btn-secondary" onclick="cancelarEdicionIngreso()" style="display: none;">Cancelar Edición Ingreso</button>
+    </div>
+
+    <!-- RESUMEN EN TIEMPO REAL -->
+    <div class="card">
+        <h2>2. Estado del Presupuesto Total</h2>
+        <div class="grid-summary" id="resumen">
+            <!-- Se genera dinámicamente con JS -->
+        </div>
+    </div>
+
+    <!-- REGISTRO Y EDICION DE MOVIMIENTOS -->
+    <div class="card">
+        <h2 id="form-title">3. Registrar Gasto</h2>
+        <input type="hidden" id="edit-id" value="">
+        
+        <label for="categoria">Categoría:</label>
+        <select id="categoria">
+            <option value="1">Alimentación y Necesidades (35%)</option>
+            <option value="4">Servicios Generales (15%)</option>
+            <option value="2">Gastos Personales (30%)</option>
+            <option value="3">Meta de Ahorro (20%)</option>
+        </select>
+
+        <label for="descripcion">Descripción (Opcional):</label>
+        <input type="text" id="descripcion" placeholder="Ej: Pago de Luz (Opcional)">
+
+        <label for="monto">Monto (Bs):</label>
+        <input type="number" id="monto" placeholder="Ej: 150.00" step="0.01">
+
+        <button id="btn-guardar" onclick="guardarMovimiento()">Guardar Gasto</button>
+        <button id="btn-cancelar" class="btn-secondary" onclick="cancelarEdicion()" style="display: none;">Cancelar Edición</button>
+    </div>
+
+    <!-- HISTORIAL Y CALENDARIO -->
+    <div class="card">
+        <h2>4. Historial y Calendario</h2>
+        
+        <div class="calendario-box">
+            <label for="filtro-fecha">Filtrar por Fecha Específica:</label>
+            <div style="display: flex; gap: 8px;">
+                <input type="date" id="filtro-fecha" style="margin-top:0;">
+                <button style="margin-top:0; width: auto; padding: 0 15px;" onclick="filtrarPorFecha()">Ver</button>
+                <button style="margin-top:0; width: auto; background-color: #6c757d; padding: 0 15px;" onclick="limpiarFiltro()">Todos</button>
+            </div>
+            <div id="resultado-filtro" style="font-size: 12px; color: #555; margin-top: 6px;"></div>
+        </div>
+
+        <h3 style="font-size: 14px; color: #1f4e78; margin-bottom: 8px;">Ingresos Registrados</h3>
+        <div id="contenedor-ingresos-historial"></div>
+
+        <h3 style="font-size: 14px; color: #1f4e78; margin: 15px 0 8px 0;">Gastos Registrados</h3>
+        <div id="lista-movimientos">
+            <p style="text-align: center; color: #888; font-size: 13px;">No hay gastos registrados.</p>
+        </div>
+
+        <button class="btn-export" onclick="exportarCSV()" style="margin-top: 15px;">Exportar Todo a CSV</button>
+        <button class="btn-reset" onclick="borrarTodo()">Restablecer Todo</button>
+    </div>
+
+    <script>
+        let ingresos = [];
+        let movimientos = [];
+        let editIngresoId = null;
+        let fechaFiltroActiva = null;
+        let audioCtx = null;
+
+        function obtenerAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // --- SINTETIZADORES DE SONIDO ---
+        function reproducirSonidoMonedas() {
+            try {
+                const ctx = obtenerAudioContext();
+                const tiempos = [0, 0.08, 0.16];
+                const frecuencias = [1800, 2400, 3200];
+
+                tiempos.forEach((t, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(frecuencias[i], ctx.currentTime + t);
+
+                    gain.gain.setValueAtTime(0.3, ctx.currentTime + t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(ctx.currentTime + t);
+                    osc.stop(ctx.currentTime + t + 0.15);
+                });
+            } catch (e) {
+                console.log("Audio no disponible o bloqueado por el navegador.");
+            }
+        }
+
+        function reproducirSonidoVidrio() {
+            try {
+                const ctx = obtenerAudioContext();
+                const bufferSize = ctx.sampleRate * 0.25;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const output = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.setValueAtTime(3000, ctx.currentTime);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.5, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                noise.start(ctx.currentTime);
+
+                const osc = ctx.createOscillator();
+                const gainOsc = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(4500, ctx.currentTime);
+                gainOsc.gain.setValueAtTime(0.2, ctx.currentTime);
+                gainOsc.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+
+                osc.connect(gainOsc);
+                gainOsc.connect(ctx.destination);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.1);
+            } catch (e) {
+                console.log("Audio no disponible o bloqueado por el navegador.");
+            }
+        }
+
+        window.onload = function() {
+            const datosIngresos = localStorage.getItem('ahorro_ingresos_lista');
+            const datosMov = localStorage.getItem('ahorro_movimientos');
+            
+            if (datosIngresos) ingresos = JSON.parse(datosIngresos);
+            if (datosMov) movimientos = JSON.parse(datosMov);
+            actualizarTodo();
+        };
+
+        function obtenerFechaHoraActual() {
+            const ahora = new Date();
+            const dia = String(ahora.getDate()).padStart(2, '0');
+            const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+            const ano = ahora.getFullYear();
+            const hora = String(ahora.getHours()).padStart(2, '0');
+            const min = String(ahora.getMinutes()).padStart(2, '0');
+            return `${dia}/${mes}/${ano} ${hora}:${min}`;
+        }
+
+        // --- GESTIÓN DE INGRESOS ---
+        function guardarIngreso() {
+            const descripcion = document.getElementById('descripcion-ingreso').value.trim() || "Ingreso / Sueldo";
+            const monto = parseFloat(document.getElementById('ingreso').value);
+
+            if (isNaN(monto) || monto <= 0) {
+                alert('Por favor ingrese un monto de ingreso válido.');
+                return;
+            }
+
+            if (editIngresoId !== null) {
+                const index = ingresos.findIndex(i => i.id === editIngresoId);
+                if (index !== -1) {
+                    ingresos[index].descripcion = descripcion;
+                    ingresos[index].monto = monto;
+                }
+                editIngresoId = null;
+            } else {
+                const nuevoIngreso = {
+                    id: Date.now(),
+                    descripcion,
+                    monto,
+                    fecha: obtenerFechaHoraActual(),
+                    fechaSolo: new Date().toISOString().split('T')[0]
+                };
+                ingresos.push(nuevoIngreso);
+                reproducirSonidoMonedas();
+            }
+
+            localStorage.setItem('ahorro_ingresos_lista', JSON.stringify(ingresos));
+            document.getElementById('descripcion-ingreso').value = "";
+            document.getElementById('ingreso').value = "";
+            cancelarEdicionIngreso();
+            actualizarTodo();
+        }
+
+        function editarIngreso(id) {
+            const ing = ingresos.find(i => i.id === id);
+            if (!ing) return;
+
+            editIngresoId = ing.id;
+            document.getElementById('descripcion-ingreso').value = ing.descripcion;
+            document.getElementById('ingreso').value = ing.monto;
+
+            document.getElementById('title-ingreso').innerText = "1. Corregir Ingreso";
+            document.getElementById('btn-guardar-ingreso').innerText = "Actualizar Ingreso";
+            document.getElementById('btn-cancelar-ingreso').style.display = "block";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelarEdicionIngreso() {
+            editIngresoId = null;
+            document.getElementById('descripcion-ingreso').value = "";
+            document.getElementById('ingreso').value = "";
+            document.getElementById('title-ingreso').innerText = "1. Registrar Ingreso / Sueldo";
+            document.getElementById('btn-guardar-ingreso').innerText = "Guardar Ingreso";
+            document.getElementById('btn-cancelar-ingreso').style.display = "none";
+        }
+
+        function eliminarIngreso(id) {
+            if (confirm('¿Desea eliminar este ingreso?')) {
+                ingresos = ingresos.filter(i => i.id !== id);
+                localStorage.setItem('ahorro_ingresos_lista', JSON.stringify(ingresos));
+                actualizarTodo();
+            }
+        }
+
+        // --- GESTIÓN DE GASTOS ---
+        function guardarMovimiento() {
+            const editId = document.getElementById('edit-id').value;
+            const categoria = parseInt(document.getElementById('categoria').value);
+            let descripcion = document.getElementById('descripcion').value.trim();
+            const monto = parseFloat(document.getElementById('monto').value);
+
+            const nombresCat = { 1: "Alimentación", 2: "Gasto Personal", 3: "Ahorro", 4: "Servicios" };
+            if (!descripcion) descripcion = nombresCat[categoria];
+
+            if (isNaN(monto) || monto <= 0) {
+                alert('Por favor ingrese un monto válido mayor a 0.');
+                return;
+            }
+
+            if (editId) {
+                const index = movimientos.findIndex(m => m.id == editId);
+                if (index !== -1) {
+                    movimientos[index].categoria = categoria;
+                    movimientos[index].descripcion = descripcion;
+                    movimientos[index].monto = monto;
+                }
+            } else {
+                const nuevoMov = {
+                    id: Date.now(),
+                    categoria,
+                    descripcion,
+                    monto,
+                    fecha: obtenerFechaHoraActual(),
+                    fechaSolo: new Date().toISOString().split('T')[0]
+                };
+                movimientos.push(nuevoMov);
+                reproducirSonidoVidrio();
+            }
+
+            localStorage.setItem('ahorro_movimientos', JSON.stringify(movimientos));
+            cancelarEdicion();
+            actualizarTodo();
+        }
+
+        function editarMovimiento(id) {
+            const mov = movimientos.find(m => m.id === id);
+            if (!mov) return;
+
+            document.getElementById('edit-id').value = mov.id;
+            document.getElementById('categoria').value = mov.categoria;
+            document.getElementById('descripcion').value = mov.descripcion;
+            document.getElementById('monto').value = mov.monto;
+
+            document.getElementById('form-title').innerText = "3. Corregir Gasto";
+            document.getElementById('btn-guardar').innerText = "Actualizar Gasto";
+            document.getElementById('btn-cancelar').style.display = "block";
+            document.getElementById('form-title').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelarEdicion() {
+            document.getElementById('edit-id').value = "";
+            document.getElementById('descripcion').value = "";
+            document.getElementById('monto').value = "";
+            document.getElementById('form-title').innerText = "3. Registrar Gasto";
+            document.getElementById('btn-guardar').innerText = "Guardar Gasto";
+            document.getElementById('btn-cancelar').style.display = "none";
+        }
+
+        function eliminarMovimiento(id) {
+            if (confirm('¿Desea eliminar este gasto?')) {
+                movimientos = movimientos.filter(m => m.id !== id);
+                localStorage.setItem('ahorro_movimientos', JSON.stringify(movimientos));
+                actualizarTodo();
+            }
+        }
+
+        // --- CALENDARIO Y EXPORTAR ---
+        function filtrarPorFecha() {
+            const fechaVal = document.getElementById('filtro-fecha').value;
+            if (!fechaVal) {
+                alert("Por favor seleccione una fecha en el calendario.");
+                return;
+            }
+            fechaFiltroActiva = fechaVal;
+            document.getElementById('resultado-filtro').innerText = `Mostrando registros del día: ${fechaVal}`;
+            actualizarTodo();
+        }
+
+        function limpiarFiltro() {
+            fechaFiltroActiva = null;
+            document.getElementById('filtro-fecha').value = "";
+            document.getElementById('resultado-filtro').innerText = "";
+            actualizarTodo();
+        }
+
+        function exportarCSV() {
+            if (ingresos.length === 0 && movimientos.length === 0) {
+                alert("No hay registros para exportar.");
+                return;
+            }
+
+            const nombresCat = { 1: "Alimentación y Necesidades", 2: "Gastos Personales", 3: "Meta de Ahorro", 4: "Servicios Generales" };
+            let csvContent = "data:text/csv;charset=utf-8,Tipo,Fecha,Concepto/Categoria,Descripcion,Monto (Bs)\n";
+
+            ingresos.forEach(i => {
+                csvContent += `Ingreso,"${i.fecha}","Ingreso","${i.descripcion}",${i.monto}\n`;
+            });
+
+            movimientos.forEach(m => {
+                csvContent += `Gasto,"${m.fecha}","${nombresCat[m.categoria]}","${m.descripcion}",${m.monto}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "mis_gastos_ingresos_ahorro.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function borrarTodo() {
+            if (confirm('¿Seguro que deseas reiniciar todos los datos? Se borrarán todos los ingresos y gastos.')) {
+                localStorage.clear();
+                ingresos = [];
+                movimientos = [];
+                limpiarFiltro();
+                cancelarEdicion();
+                cancelarEdicionIngreso();
+                actualizarTodo();
+            }
+        }
+
+        function actualizarTodo() {
+            let ingresoTotal = ingresos.reduce((acc, curr) => acc + curr.monto, 0);
+
+            let gastado = { 1: 0, 2: 0, 3: 0, 4: 0 };
+            movimientos.forEach(m => {
+                if (gastado[m.categoria] !== undefined) gastado[m.categoria] += m.monto;
+            });
+
+            const pres1 = ingresoTotal * 0.35;
+            const pres4 = ingresoTotal * 0.15;
+            const pres2 = ingresoTotal * 0.30;
+            const pres3 = ingresoTotal * 0.20;
+
+            document.getElementById('resumen').innerHTML = `
+                <div class="box-cat">
+                    <div class="title">Alimentación y Necesidades (35%)</div>
+                    <p>Presupuesto: Bs ${pres1.toFixed(2)} | Gastado: Bs ${gastado[1].toFixed(2)}</p>
+                    <p><strong>Disponible: Bs ${(pres1 - gastado[1]).toFixed(2)}</strong></p>
+                </div>
+                <div class="box-cat servicios">
+                    <div class="title">Servicios Generales (15%)</div>
+                    <p>Presupuesto: Bs ${pres4.toFixed(2)} | Gastado: Bs ${gastado[4].toFixed(2)}</p>
+                    <p><strong>Disponible: Bs ${(pres4 - gastado[4]).toFixed(2)}</strong></p>
+                </div>
+                <div class="box-cat">
+                    <div class="title">Gastos Personales (30%)</div>
+                    <p>Presupuesto: Bs ${pres2.toFixed(2)} | Gastado: Bs ${gastado[2].toFixed(2)}</p>
+                    <p><strong>Disponible: Bs ${(pres2 - gastado[2]).toFixed(2)}</strong></p>
+                </div>
+                <div class="box-cat ahorro">
+                    <div class="title">Meta de Ahorro (20%)</div>
+                    <p>Meta: Bs ${pres3.toFixed(2)} | Ahorrado: Bs ${gastado[3].toFixed(2)}</p>
+                    <p><strong>Restante para meta: Bs ${(pres3 - gastado[3]).toFixed(2)}</strong></p>
+                </div>
+            `;
+
+            let ingresosFiltrados = ingresos;
+            let movimientosFiltrados = movimientos;
+
+            if (fechaFiltroActiva) {
+                ingresosFiltrados = ingresos.filter(i => i.fechaSolo === fechaFiltroActiva);
+                movimientosFiltrados = movimientos.filter(m => m.fechaSolo === fechaFiltroActiva);
+            }
+
+            const contIngresos = document.getElementById('contenedor-ingresos-historial');
+            if (ingresosFiltrados.length === 0) {
+                contIngresos.innerHTML = '<p style="color: #888; font-size: 13px; margin-bottom: 10px;">No hay ingresos en este filtro.</p>';
+            } else {
+                contIngresos.innerHTML = ingresosFiltrados.slice().reverse().map(i => `
+                    <div class="banner-ingreso">
+                        <div>
+                            <div class="ingreso-title">${i.descripcion}</div>
+                            <div class="ingreso-sub">${i.fecha}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="ingreso-monto">+ Bs ${i.monto.toFixed(2)}</div>
+                            <button class="btn-edit" onclick="editarIngreso(${i.id})">Editar</button>
+                            <button class="btn-delete" onclick="eliminarIngreso(${i.id})">X</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const lista = document.getElementById('lista-movimientos');
+            if (movimientosFiltrados.length === 0) {
+                lista.innerHTML = '<p style="text-align: center; color: #888; font-size: 13px;">No hay gastos registrados.</p>';
+                return;
+            }
+
+            const nombresCat = { 1: "Alimentación", 2: "G. Personal", 3: "Ahorro", 4: "Servicios" };
+            lista.innerHTML = movimientosFiltrados.slice().reverse().map(m => `
+                <div class="item-gasto">
+                    <div class="item-info">
+                        <div class="item-title">${m.descripcion}</div>
+                        <span class="badge badge-cat-${m.categoria}">${nombresCat[m.categoria]}</span>
+                        <div class="item-sub">${m.fecha}</div>
+                    </div>
+                    <div class="item-amount">- Bs ${m.monto.toFixed(2)}</div>
+                    <div class="actions">
+                        <button class="btn-edit" onclick="editarMovimiento(${m.id})">Editar</button>
+                        <button class="btn-delete" onclick="eliminarMovimiento(${m.id})">X</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
